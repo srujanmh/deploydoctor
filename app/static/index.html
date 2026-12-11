@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeployDoctor: find out why your deploy failed</title>
+<meta name="description" content="Paste a failed build or deploy log and get the root cause, the evidence and the fix. Or check a GitHub repo before you deploy it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M1 18h8l3-9 5 17 3-12 2 4h9' fill='none' stroke='%23C42A3F' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="wordmark" href="/" aria-label="DeployDoctor home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M1 18h8l3-9 5 17 3-12 2 4h9"/></svg>
+    DeployDoctor
+  </a>
+  <nav>
+    <a href="/docs">API</a>
+    <a id="repo-link" href="https://github.com/" target="_blank" rel="noopener">Source</a>
+    <span id="ai-status" class="status" hidden></span>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <h1>Your deploy failed.<br>Find out why in seconds.</h1>
+    <p class="lede">Paste the build or deploy log from Vercel, Render, Railway, Docker or GitHub Actions.
+      DeployDoctor matches it against <span id="sig-count">36</span> known failure patterns, picks out the root cause, shows you the exact lines, and writes the fix.</p>
+    <div class="trace-wrap" aria-hidden="true">
+    <svg class="trace" viewBox="0 0 1200 120" preserveAspectRatio="none">
+      <path class="trace-line" d="M0 70 H120 l10 -8 l10 8 H180 l8 12 l12 -72 l14 92 l10 -32 H260 q14 -18 28 0 H420 l10 -8 l10 8 H480 l8 12 l12 -72 l14 92 l10 -32 H560 q14 -18 28 0 H700 l10 -8 l10 8 H760 l8 12 l12 -72 l6 50 L800 70 H1200"/>
+    </svg>
+    <span class="trace-label">exit 1</span>
+    </div>
+  </section>
+
+  <div class="modes" role="tablist" aria-label="Mode">
+    <button role="tab" id="tab-log" aria-selected="true" aria-controls="panel-log">Diagnose a failed deploy</button>
+    <button role="tab" id="tab-repo" aria-selected="false" aria-controls="panel-repo" tabindex="-1">Check a repo before deploying</button>
+  </div>
+
+  <!-- ===================== LOG DIAGNOSIS ===================== -->
+  <section id="panel-log" role="tabpanel" aria-labelledby="tab-log">
+    <form id="log-form" class="intake">
+      <label for="log-input" class="field-label">Build or deploy log</label>
+      <textarea id="log-input" spellcheck="false" placeholder="Paste everything from the deploy log, including the lines above the error. Secrets are redacted before anything is analysed." required></textarea>
+      <div class="samples">
+        <span>Try a real failure:</span>
+        <div id="sample-list" class="chips"></div>
+      </div>
+      <div class="actions">
+        <label class="toggle"><input type="checkbox" id="use-ai" checked> <span>Ask the AI for a second opinion</span></label>
+        <button type="submit" class="primary" id="diagnose-btn">Diagnose</button>
+      </div>
+    </form>
+
+    <div id="log-error" class="error" role="alert" hidden></div>
+
+    <div id="diagnosis" class="diagnosis" hidden>
+      <article class="chart" aria-live="polite">
+        <div id="dx-head"></div>
+        <div id="dx-ai"></div>
+        <div id="dx-findings"></div>
+      </article>
+      <aside class="viewer" aria-label="Log with evidence highlighted">
+        <div class="viewer-head">
+          <h3>Log</h3>
+          <span id="viewer-meta"></span>
+        </div>
+        <pre id="log-view" tabindex="0"></pre>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== REPO CHECKUP ===================== -->
+  <section id="panel-repo" role="tabpanel" aria-labelledby="tab-repo" hidden>
+    <form id="repo-form" class="intake intake-row">
+      <label for="repo-input" class="field-label">Public GitHub repo</label>
+      <div class="row">
+        <input id="repo-input" type="text" inputmode="url" placeholder="github.com/owner/repo" required>
+        <button type="submit" class="primary" id="scan-btn">Check repo</button>
+      </div>
+      <p class="hint">Finds hardcoded ports, missing env vars, leaked secrets, server-incompatible packages and more, then writes the Dockerfile, .env.example and render.yaml you're missing.</p>
+    </form>
+
+    <div id="repo-error" class="error" role="alert" hidden></div>
+
+    <div id="checkup" hidden>
+      <div id="ck-head" class="ck-head"></div>
+      <div class="ck-grid">
+        <section>
+          <h2 class="section-title">Findings</h2>
+          <ul id="ck-checks" class="checks"></ul>
+        </section>
+        <section>
+          <h2 class="section-title">What's deployable</h2>
+          <ul id="ck-components" class="components"></ul>
+          <h2 class="section-title">Environment variables</h2>
+          <div id="ck-env"></div>
+        </section>
+      </div>
+      <section class="generated">
+        <div class="generated-head">
+          <h2 class="section-title">Files to add</h2>
+          <button type="button" class="secondary" id="zip-btn" hidden>Download all (.zip)</button>
+        </div>
+        <div id="ck-files"></div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>The rule engine runs offline and needs no API key. The AI only sees the log after secrets are redacted.
+     Built in 48 hours for Rack It Up 2026.</p>
+</footer>
+
+<template id="patch-tpl">
+  <figure class="patch">
+    <figcaption><span class="patch-action"></span><span class="patch-path"></span>
+      <span class="patch-tools"><button type="button" class="link copy">Copy</button><button type="button" class="link dl">Download</button></span>
+    </figcaption>
+    <pre><code></code></pre>
+    <p class="patch-note"></p>
+  </figure>
+</template>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+<script src="/static/app.js" defer></script>
+</body>
+</html>
